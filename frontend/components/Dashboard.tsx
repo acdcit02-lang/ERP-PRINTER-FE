@@ -1,0 +1,992 @@
+'use client';
+
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { api, getApiBase } from '@/lib/api';
+import type {
+  HostInfo,
+  PrinterInfo,
+  PrintOrder,
+  PrintSettings,
+  QueueJob,
+  ScanResult,
+  ToastState,
+} from '@/lib/types';
+
+function isImageFile(file: File | null): boolean {
+  if (!file) return false;
+  const type = (file.type || '').toLowerCase();
+  const name = file.name.toLowerCase();
+  return (
+    type.startsWith('image/') ||
+    /\.(png|jpe?g|jfif|gif|bmp|webp|tif|tiff)$/i.test(name)
+  );
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getPaperDimensions(paper: string): [number, number] {
+  const name = paper.trim().toUpperCase();
+  const sizes: Record<string, [number, number]> = {
+    A3: [297, 420],
+    A4: [210, 297],
+    A5: [148, 210],
+    B4: [250, 353],
+    B5: [176, 250],
+    LETTER: [216, 279],
+    LEGAL: [216, 356],
+    TABLOID: [279, 432],
+  };
+  if (sizes[name]) return sizes[name];
+
+  const customSize = name.match(/^(\d+(?:\.\d+)?)\s*[X×]\s*(\d+(?:\.\d+)?)(?:\s*MM)?$/);
+  if (customSize) return [Number(customSize[1]), Number(customSize[2])];
+  return sizes.A4;
+}
+
+function toGrayscalePngBuffer(file: File): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('Canvas not supported'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const gray = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+          data[i] = gray;
+          data[i + 1] = gray;
+          data[i + 2] = gray;
+        }
+        ctx.putImageData(imageData, 0, 0);
+        canvas.toBlob((blob) => {
+          URL.revokeObjectURL(url);
+          if (!blob) {
+            reject(new Error('Failed to convert image to black & white'));
+            return;
+          }
+          blob.arrayBuffer().then(resolve).catch(reject);
+        }, 'image/png');
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to load image for black & white conversion'));
+    };
+    img.src = url;
+  });
+}
+
+const defaultSettings: PrintSettings = {
+  copies: '1',
+  color: 'color',
+  duplex: 'one',
+  orientation: 'auto',
+  paper: '',
+  range: '',
+  nup: '1',
+  scale: 'fit',
+  zoom: '100',
+  quality: 'normal',
+  collate: '0',
+};
+
+type PrintProgressState = {
+  phase: 'preparing' | 'printing' | 'done' | 'partial' | 'failed';
+  filename: string;
+  currentPrinter: string;
+  total: number;
+  completed: number;
+  successes: number;
+  failures: string[];
+};
+
+export default function Dashboard() {
+  const [hosts, setHosts] = useState<HostInfo[]>([]);
+  const [printers, setPrinters] = useState<PrinterInfo[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [orders, setOrders] = useState<PrintOrder[]>([]);
+  const [jobs, setJobs] = useState<QueueJob[]>([]);
+  const [scanItems, setScanItems] = useState<ScanResult[] | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewImageDimensions, setPreviewImageDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [printProgress, setPrintProgress] = useState<PrintProgressState | null>(null);
+  const [settings, setSettings] = useState<PrintSettings>(defaultSettings);
+  const [defaultAgentAddress, setDefaultAgentAddress] = useState('');
+  const [peerForm, setPeerForm] = useState({ address: '', name: '', pin: '' });
+
+  const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
+    setToast({ message, type });
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    const data = await api<{
+      hosts?: HostInfo[];
+      printers?: PrinterInfo[];
+      defaultAgentAddress?: string;
+    }>('/api/all');
+    const nextHosts = data.hosts || [];
+    const nextPrinters = data.printers || [];
+    setHosts(nextHosts);
+    setPrinters(nextPrinters);
+    setDefaultAgentAddress(data.defaultAgentAddress || '');
+    const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
+    setSelected((prev) => {
+      const next = new Set<string>();
+      for (const key of prev) if (valid.has(key)) next.add(key);
+      return next;
+    });
+  }, []);
+
+  const refreshOrders = useCallback(async () => {
+    const data = await api<{ orders?: PrintOrder[] }>('/api/all_orders');
+    const list = [...(data.orders || [])].sort((a, b) => {
+      const tb = Number(b.ts) || 0;
+      const ta = Number(a.ts) || 0;
+      if (tb !== ta) return tb - ta;
+      return String(b.time || '').localeCompare(String(a.time || ''));
+    });
+    setOrders(list.slice(0, 40));
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        await refreshAll();
+        await refreshOrders();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to load', 'error');
+      }
+    })();
+  }, [refreshAll, refreshOrders, showToast]);
+
+  useEffect(() => {
+    setPreviewImageDimensions(null);
+    if (!file) {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const singleSelection = useMemo(() => {
+    if (selected.size !== 1) return null;
+    const key = [...selected][0];
+    const [host, ...rest] = key.split('::');
+    return { host, printer: rest.join('::') };
+  }, [selected]);
+
+  const selectionHint =
+    selected.size === 0
+      ? 'Select one or more printers above'
+      : `${selected.size} printer(s) selected`;
+  const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
+  const previewColumns = Math.ceil(Math.sqrt(previewNup));
+  const previewRows = Math.ceil(previewNup / previewColumns);
+  const paperDimensions = getPaperDimensions(settings.paper || 'A4');
+  const previewLandscape =
+    settings.orientation === 'landscape' ||
+    (settings.orientation === 'auto' &&
+      (previewImageDimensions
+        ? previewImageDimensions.width > previewImageDimensions.height
+        : paperDimensions[0] > paperDimensions[1]));
+  const previewPageWidth = previewLandscape
+    ? Math.max(...paperDimensions)
+    : Math.min(...paperDimensions);
+  const previewPageHeight = previewLandscape
+    ? Math.min(...paperDimensions)
+    : Math.max(...paperDimensions);
+  const previewZoom = Math.max(10, Math.min(400, Number.parseInt(settings.zoom, 10) || 100));
+
+  async function onAddPeer(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      await api('/api/peers/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(peerForm),
+      });
+      setPeerForm({ address: '', name: '', pin: '' });
+      showToast('PC registered');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Add failed', 'error');
+    }
+  }
+
+  async function removePeer(id: string) {
+    try {
+      await api(`/api/peers/remove?id=${encodeURIComponent(id)}`, { method: 'POST' });
+      showToast('PC removed');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
+    }
+  }
+
+  async function scanNetwork() {
+    setScanItems([]);
+    try {
+      const data = await api<{ discovered?: ScanResult[] }>('/api/scan');
+      setScanItems(data.discovered || []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Scan failed', 'error');
+      setScanItems(null);
+    }
+  }
+
+  async function addFromScan(address: string, name: string) {
+    try {
+      await api('/api/peers/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address, name, pin: '' }),
+      });
+      showToast('Agent added');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Add failed', 'error');
+    }
+  }
+
+  async function loadQueue() {
+    if (!singleSelection) {
+      setJobs([]);
+      showToast('Select exactly one printer to view its queue', 'error');
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({
+        host: singleSelection.host,
+        printer: singleSelection.printer,
+      });
+      const data = await api<{ jobs?: QueueJob[] }>(`/api/jobs?${qs}`);
+      setJobs(data.jobs || []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Queue failed', 'error');
+    }
+  }
+
+  async function cancelJob(id: string | number) {
+    if (!singleSelection) return;
+    try {
+      const qs = new URLSearchParams({
+        host: singleSelection.host,
+        printer: singleSelection.printer,
+        id: String(id),
+      });
+      await api(`/api/cancel?${qs}`, { method: 'POST' });
+      showToast('Cancel requested');
+      await loadQueue();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Cancel failed', 'error');
+    }
+  }
+
+  function togglePrinter(key: string, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  async function printSelected() {
+    if (!file) {
+      showToast('Choose a document first', 'error');
+      return;
+    }
+    if (!selected.size) {
+      showToast('Select at least one printer', 'error');
+      return;
+    }
+
+    const targets = [...selected];
+    setPrintProgress({
+      phase: 'preparing',
+      filename: file.name,
+      currentPrinter: '',
+      total: targets.length,
+      completed: 0,
+      successes: 0,
+      failures: [],
+    });
+    setPrinting(true);
+
+    try {
+      let filename = file.name;
+      let buffer: ArrayBuffer;
+      if (settings.color === 'mono' && isImageFile(file)) {
+        buffer = await toGrayscalePngBuffer(file);
+        filename = file.name.replace(/\.[^.]+$/, '') + '-bw.png';
+      } else {
+        buffer = await file.arrayBuffer();
+      }
+
+      let successes = 0;
+      const failures: string[] = [];
+      for (let index = 0; index < targets.length; index += 1) {
+        const key = targets[index];
+        const [host, ...rest] = key.split('::');
+        const printer = rest.join('::');
+        const qs = new URLSearchParams({ host, printer, ...settings });
+        setPrintProgress({
+          phase: 'printing',
+          filename: file.name,
+          currentPrinter: printer,
+          total: targets.length,
+          completed: index,
+          successes,
+          failures: [...failures],
+        });
+
+        try {
+          await api(`/api/print?${qs}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'X-Filename': filename,
+            },
+            body: buffer,
+          });
+          successes += 1;
+        } catch (err) {
+          failures.push(
+            `${printer}: ${err instanceof Error ? err.message : 'failed'}`
+          );
+        }
+        setPrintProgress({
+          phase: 'printing',
+          filename: file.name,
+          currentPrinter: printer,
+          total: targets.length,
+          completed: index + 1,
+          successes,
+          failures: [...failures],
+        });
+      }
+
+      const phase = failures.length ? (successes ? 'partial' : 'failed') : 'done';
+      setPrintProgress({
+        phase,
+        filename: file.name,
+        currentPrinter: '',
+        total: targets.length,
+        completed: targets.length,
+        successes,
+        failures,
+      });
+      if (failures.length) showToast(failures[0].slice(0, 180), 'error');
+      else showToast(`Print sent to ${successes} printer(s)`);
+
+      try {
+        await refreshOrders();
+      } catch (err) {
+        showToast(
+          err instanceof Error ? `Print sent; history refresh failed: ${err.message}` : 'Print sent; history refresh failed',
+          'error'
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Print preparation failed';
+      setPrintProgress((current) => ({
+        phase: 'failed',
+        filename: current?.filename || file.name,
+        currentPrinter: current?.currentPrinter || '',
+        total: current?.total || targets.length,
+        completed: current?.completed || 0,
+        successes: current?.successes || 0,
+        failures: [...(current?.failures || []), message],
+      }));
+      showToast(message, 'error');
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  const isPdf =
+    !!file &&
+    ((file.type || '').toLowerCase() === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf'));
+  const isImage = isImageFile(file);
+
+  return (
+    <>
+      <header>
+        <div>
+          <h1>Print Hub</h1>
+          <p>Office LAN network printer dashboard · API {getApiBase()}</p>
+        </div>
+        <div className="toolbar">
+          <button
+            type="button"
+            className="secondary"
+            onClick={async () => {
+              try {
+                await refreshAll();
+                showToast('Printers refreshed');
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
+              }
+            }}
+          >
+            Refresh printers
+          </button>
+          <button type="button" className="secondary" onClick={scanNetwork}>
+            Scan network
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={async () => {
+              try {
+                await refreshOrders();
+                showToast('History refreshed');
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
+              }
+            }}
+          >
+            Refresh history
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section>
+          <h2>Add office PC / printer agent</h2>
+          <form onSubmit={onAddPeer}>
+            <div className="form-row">
+              <label>
+                Agent address
+                <input
+                  value={peerForm.address}
+                  onChange={(e) => setPeerForm((form) => ({ ...form, address: e.target.value }))}
+                  placeholder={defaultAgentAddress || 'Agent-PC-IP:4001'}
+                  required
+                />
+              </label>
+              <label>
+                Display name
+                <input
+                  value={peerForm.name}
+                  onChange={(e) => setPeerForm((form) => ({ ...form, name: e.target.value }))}
+                  placeholder="Office-PC-1"
+                />
+              </label>
+              <label>
+                Agent PIN
+                <input
+                  type="password"
+                  value={peerForm.pin}
+                  onChange={(e) => setPeerForm((form) => ({ ...form, pin: e.target.value }))}
+                  placeholder="optional"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit">Add PC</button>
+              <span className="muted">Registers an Agent running on the office LAN</span>
+            </div>
+          </form>
+        </section>
+
+        <div className="grid-2">
+          <section>
+            <h2>Registered office PCs</h2>
+            <ul className="host-list">
+              {!hosts.length && <li className="empty">No registered PCs</li>}
+              {hosts.map((h) => (
+                <li key={h.id} className="host-item">
+                  <div>
+                    <div>
+                      <strong>{h.name}</strong>
+                    </div>
+                    <div className="host-meta">
+                      {h.address} ·{' '}
+                      {h.online ? (
+                        <>
+                          <span className="status-dot online" />
+                          Online
+                        </>
+                      ) : (
+                        <>
+                          <span className="status-dot offline" />
+                          Offline
+                        </>
+                      )}
+                    </div>
+                    {h.error ? <div className="host-meta">{h.error}</div> : null}
+                  </div>
+                  <button type="button" className="danger" onClick={() => removePeer(h.id)}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h2>Network scan results</h2>
+            <ul className="scan-list">
+              {scanItems === null && (
+                <li className="empty">Click “Scan network” to discover Agents</li>
+              )}
+              {scanItems && !scanItems.length && (
+                <li className="empty">No new Agents found</li>
+              )}
+              {scanItems?.map((d) => {
+                const name = d.info?.name || d.address;
+                return (
+                  <li key={d.address} className="scan-item">
+                    <div>
+                      <strong>{name}</strong>
+                      <div className="printer-meta">{d.address}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => addFromScan(d.address, name)}
+                    >
+                      Add
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+
+        <section>
+          <h2>Printers</h2>
+          <ul className="printer-list">
+            {!printers.length && (
+              <li className="empty">No printers available from online Agents</li>
+            )}
+            {printers.map((p) => {
+              const key = `${p.host}::${p.name}`;
+              return (
+                <li key={key} className="printer-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(key)}
+                      onChange={(e) => togglePrinter(key, e.target.checked)}
+                    />
+                    <span>
+                      <strong>{p.name}</strong>
+                      <div className="printer-meta">
+                        {p.hostName || p.host}
+                        {p.isDefault ? ' · default' : ''}
+                        {p.port ? ` · ${p.port}` : ''}
+                        {p.status != null && p.status !== '' ? ` · status ${p.status}` : ''}
+                      </div>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section>
+          <h2>Print document</h2>
+          <div className="print-layout">
+            <div className="print-settings">
+              <div className="form-row form-row-stacked">
+                <label>
+                  Document
+                  <input
+                    type="file"
+                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                <label>
+                  Copies
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    value={settings.copies}
+                    onChange={(e) => setSettings((s) => ({ ...s, copies: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  Color mode
+                  <select
+                    value={settings.color}
+                    onChange={(e) => setSettings((s) => ({ ...s, color: e.target.value }))}
+                  >
+                    <option value="color">Color</option>
+                    <option value="mono">Black &amp; White</option>
+                  </select>
+                </label>
+                <label>
+                  Duplex
+                  <select
+                    value={settings.duplex}
+                    onChange={(e) => setSettings((s) => ({ ...s, duplex: e.target.value }))}
+                  >
+                    <option value="one">One-sided</option>
+                    <option value="long">Long edge</option>
+                    <option value="short">Short edge</option>
+                  </select>
+                </label>
+                <label>
+                  Orientation
+                  <select
+                    value={settings.orientation}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, orientation: e.target.value }))
+                    }
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                  </select>
+                </label>
+                <label>
+                  Paper
+                  <input
+                    value={settings.paper}
+                    onChange={(e) => setSettings((s) => ({ ...s, paper: e.target.value }))}
+                    placeholder="A4"
+                  />
+                </label>
+                <label>
+                  Page range
+                  <input
+                    value={settings.range}
+                    onChange={(e) => setSettings((s) => ({ ...s, range: e.target.value }))}
+                    placeholder="1-3,5"
+                  />
+                </label>
+                <label>
+                  Pages per sheet (n-up)
+                  <input
+                    type="number"
+                    min={1}
+                    max={16}
+                    value={settings.nup}
+                    onChange={(e) => setSettings((s) => ({ ...s, nup: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  Scale
+                  <select
+                    value={settings.scale}
+                    onChange={(e) => setSettings((s) => ({ ...s, scale: e.target.value }))}
+                  >
+                    <option value="fit">Fit</option>
+                    <option value="actual">Actual</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                </label>
+                <label>
+                  Zoom %
+                  <input
+                    type="number"
+                    min={10}
+                    max={400}
+                    value={settings.zoom}
+                    onChange={(e) => setSettings((s) => ({ ...s, zoom: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  Quality
+                  <select
+                    value={settings.quality}
+                    onChange={(e) => setSettings((s) => ({ ...s, quality: e.target.value }))}
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="normal">Normal</option>
+                    <option value="high">High</option>
+                  </select>
+                </label>
+                <label>
+                  Collate
+                  <select
+                    value={settings.collate}
+                    onChange={(e) => setSettings((s) => ({ ...s, collate: e.target.value }))}
+                  >
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                  </select>
+                </label>
+              </div>
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={printing}
+                  onClick={printSelected}
+                >
+                  Print to selected printers
+                </button>
+                <span className="muted">{selectionHint}</span>
+              </div>
+            </div>
+            <div className="file-preview">
+              <div className="file-preview-meta">
+                {file
+                  ? `${file.name} · ${formatFileSize(file.size)} · ${file.type || 'unknown type'}`
+                  : 'No file selected'}
+              </div>
+              <div
+                className={`file-preview-frame${settings.color === 'mono' ? ' is-bw' : ''}`}
+              >
+                {!file && (
+                  <div className="file-preview-placeholder">Select a document to preview</div>
+                )}
+                {file && isImage && previewUrl && (
+                  <div
+                    className="file-preview-sheet"
+                    style={{ aspectRatio: `${previewPageWidth} / ${previewPageHeight}` }}
+                  >
+                    <div
+                      className="file-preview-sheet-grid"
+                      style={{
+                        gridTemplateColumns: `repeat(${previewColumns}, minmax(0, 1fr))`,
+                        gridTemplateRows: `repeat(${previewRows}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      {Array.from({ length: previewNup }, (_, index) => (
+                        <div className="file-preview-cell" key={index}>
+                          {index === 0 && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={previewUrl}
+                              alt={file.name}
+                              className={settings.scale === 'actual' ? 'is-actual' : undefined}
+                              style={{ transform: `scale(${previewZoom / 100})` }}
+                              onLoad={(event) =>
+                                setPreviewImageDimensions({
+                                  width: event.currentTarget.naturalWidth,
+                                  height: event.currentTarget.naturalHeight,
+                                })
+                              }
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {file && isPdf && previewUrl && (
+                  <iframe src={previewUrl} title={file.name} />
+                )}
+                {file && !isImage && !isPdf && (
+                  <div className="file-preview-placeholder">
+                    Preview not available for this file type.
+                    <br />
+                    Selected: {file.name}
+                  </div>
+                )}
+              </div>
+              <div className="file-preview-settings" aria-label="Current print settings">
+                {[
+                  ['Copies', settings.copies || '1'],
+                  ['Color', settings.color === 'mono' ? 'Black & White' : 'Color'],
+                  [
+                    'Duplex',
+                    settings.duplex === 'long'
+                      ? 'Long edge'
+                      : settings.duplex === 'short'
+                        ? 'Short edge'
+                        : 'One-sided',
+                  ],
+                  ['Orientation', settings.orientation],
+                  ['Paper', settings.paper || 'A4 (default)'],
+                  ['Page range', settings.range.trim() || 'All pages'],
+                  ['Pages per sheet', String(previewNup)],
+                  ['Scale', settings.scale],
+                  ['Zoom', `${previewZoom}%`],
+                  ['Quality', settings.quality],
+                  ['Collate', settings.collate === '1' ? 'Yes' : 'No'],
+                ].map(([label, value]) => (
+                  <span key={label}>
+                    <strong>{label}:</strong> {value}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid-2">
+          <section>
+            <h2>Selected printer queue</h2>
+            <div className="actions" style={{ marginBottom: '0.75rem' }}>
+              <button type="button" className="secondary" onClick={loadQueue}>
+                Load queue
+              </button>
+            </div>
+            <ul className="job-list">
+              {!jobs.length && (
+                <li className="empty">Select a single printer, then load queue</li>
+              )}
+              {jobs.map((j) => (
+                <li key={String(j.id)} className="job-item">
+                  <div>
+                    <div>
+                      <strong>#{j.id}</strong> {j.document || ''}
+                    </div>
+                    <div className="printer-meta">{j.status || ''}</div>
+                  </div>
+                  <button type="button" className="danger" onClick={() => cancelJob(j.id)}>
+                    Cancel
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h2>Print order history</h2>
+            <ul className="order-list">
+              {!orders.length && <li className="empty">No orders yet</li>}
+              {orders.map((o, i) => (
+                <li key={`${o.ts}-${o.filename}-${i}`} className="order-item">
+                  <div>
+                    <div>
+                      <span className={`badge ${o.success ? 'ok' : 'fail'}`}>
+                        {o.success ? 'OK' : 'FAIL'}
+                      </span>{' '}
+                      <strong>{o.filename || ''}</strong>
+                    </div>
+                    <div className="printer-meta">
+                      {o.host || ''} · {o.printer || ''} · {o.time || ''}
+                    </div>
+                    <div className="printer-meta">{o.settings || ''}</div>
+                    {o.message ? <div className="printer-meta">{o.message}</div> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </main>
+
+      {printProgress && (
+        <div className="print-modal-backdrop">
+          <section
+            className="print-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="print-progress-title"
+            aria-live="polite"
+          >
+            <div
+              className={`print-status-icon ${printProgress.phase}`}
+              aria-hidden="true"
+            >
+              {(printProgress.phase === 'preparing' || printProgress.phase === 'printing') && (
+                <span className="print-spinner" />
+              )}
+              {printProgress.phase === 'done' && 'Done'}
+              {printProgress.phase === 'partial' && '!'}
+              {printProgress.phase === 'failed' && '!'}
+            </div>
+            <h2 id="print-progress-title">
+              {printProgress.phase === 'preparing' && 'Preparing print job'}
+              {printProgress.phase === 'printing' && 'Printing in progress'}
+              {printProgress.phase === 'done' && 'Print request completed'}
+              {printProgress.phase === 'partial' && 'Print completed with errors'}
+              {printProgress.phase === 'failed' && 'Print failed'}
+            </h2>
+            <p className="print-progress-message">
+              {printProgress.phase === 'preparing' &&
+                `Preparing ${printProgress.filename}`}
+              {printProgress.phase === 'printing' &&
+                `Sending to ${printProgress.currentPrinter} (${printProgress.completed + 1} of ${printProgress.total})`}
+              {printProgress.phase === 'done' &&
+                `Print request sent to ${printProgress.successes} printer(s).`}
+              {printProgress.phase === 'partial' &&
+                `${printProgress.successes} printer(s) accepted the request; ${printProgress.failures.length} failed.`}
+              {printProgress.phase === 'failed' &&
+                (printProgress.successes
+                  ? `The request failed on ${printProgress.failures.length} printer(s).`
+                  : 'The print request could not be completed.')}
+            </p>
+            <div
+              className="print-progress-track"
+              role="progressbar"
+              aria-label="Print request progress"
+              aria-valuemin={0}
+              aria-valuemax={printProgress.total}
+              aria-valuenow={printProgress.completed}
+            >
+              <div
+                className="print-progress-value"
+                style={{
+                  width: `${(printProgress.completed / printProgress.total) * 100}%`,
+                }}
+              />
+              {(printProgress.phase === 'preparing' || printProgress.phase === 'printing') && (
+                <div className="print-progress-motion" />
+              )}
+            </div>
+            <p className="print-progress-count">
+              {printProgress.completed} of {printProgress.total} printer(s) processed
+            </p>
+            {printProgress.failures.length > 0 && (
+              <ul className="print-progress-errors">
+                {printProgress.failures.map((failure, index) => (
+                  <li key={`${failure}-${index}`}>{failure}</li>
+                ))}
+              </ul>
+            )}
+            <p className="print-progress-note">
+              The Hub confirms the request was handed to the printer system; physical paper
+              output depends on the printer reporting its status.
+            </p>
+            {!printing && (
+              <div className="actions print-modal-actions">
+                <button type="button" onClick={() => setPrintProgress(null)}>
+                  Close
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {toast && <div className={`toast show ${toast.type}`}>{toast.message}</div>}
+    </>
+  );
+}
