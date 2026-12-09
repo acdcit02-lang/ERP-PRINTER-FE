@@ -154,6 +154,7 @@ export default function Dashboard() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewImageDimensions, setPreviewImageDimensions] = useState<{
     width: number;
     height: number;
@@ -172,6 +173,11 @@ export default function Dashboard() {
     setToast({ message, type });
     window.setTimeout(() => setToast(null), 3500);
   }, []);
+
+  function clearDocumentSelection() {
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setFile(null);
+  }
 
   const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
 
@@ -727,6 +733,7 @@ export default function Dashboard() {
                 <label>
                   Document
                   <input
+                    ref={fileInputRef}
                     type="file"
                     onChange={(e) => setFile(e.target.files?.[0] || null)}
                   />
@@ -852,6 +859,16 @@ export default function Dashboard() {
                 >
                   Print to selected printers
                 </button>
+                {file && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={printing}
+                    onClick={clearDocumentSelection}
+                  >
+                    Cancel
+                  </button>
+                )}
                 <span className="muted">{selectionHint}</span>
               </div>
             </div>
