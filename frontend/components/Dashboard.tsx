@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { api, getApiBase } from '@/lib/api';
@@ -51,6 +52,26 @@ function getPaperDimensions(paper: string): [number, number] {
   const customSize = name.match(/^(\d+(?:\.\d+)?)\s*[X×]\s*(\d+(?:\.\d+)?)(?:\s*MM)?$/);
   if (customSize) return [Number(customSize[1]), Number(customSize[2])];
   return sizes.A4;
+}
+
+function getPreviewPageNumbers(range: string, total: number, limit: number): number[] {
+  const normalized = range.trim();
+  if (!normalized) return Array.from({ length: Math.min(total, limit) }, (_, index) => index + 1);
+
+  const pages = new Set<number>();
+  for (const part of normalized.split(',')) {
+    const segment = part.trim();
+    const span = segment.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (span) {
+      const start = Math.max(1, Number(span[1]));
+      const end = Math.min(total, Number(span[2]));
+      for (let page = start; page <= end && pages.size < limit; page += 1) pages.add(page);
+      continue;
+    }
+    const page = Number(segment);
+    if (Number.isInteger(page) && page >= 1 && page <= total) pages.add(page);
+  }
+  return [...pages].sort((a, b) => a - b).slice(0, limit);
 }
 
 function toGrayscalePngBuffer(file: File): Promise<ArrayBuffer> {
@@ -137,6 +158,10 @@ export default function Dashboard() {
     width: number;
     height: number;
   } | null>(null);
+  const [pdfPreviewUrls, setPdfPreviewUrls] = useState<string[]>([]);
+  const [pdfPreviewLoading, setPdfPreviewLoading] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState('');
+  const pdfPreviewViewportRef = useRef<HTMLDivElement>(null);
   const [printing, setPrinting] = useState(false);
   const [printProgress, setPrintProgress] = useState<PrintProgressState | null>(null);
   const [settings, setSettings] = useState<PrintSettings>(defaultSettings);
@@ -147,6 +172,8 @@ export default function Dashboard() {
     setToast({ message, type });
     window.setTimeout(() => setToast(null), 3500);
   }, []);
+
+  const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
 
   const refreshAll = useCallback(async () => {
     const data = await api<{
@@ -206,6 +233,73 @@ export default function Dashboard() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!file) {
+      setPdfPreviewUrls([]);
+      setPdfPreviewLoading(false);
+      setPdfPreviewError('');
+      return;
+    }
+    if (!(
+      (file.type || '').toLowerCase() === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf')
+    )) {
+      setPdfPreviewUrls([]);
+      setPdfPreviewLoading(false);
+      setPdfPreviewError('');
+      return;
+    }
+
+    setPdfPreviewLoading(true);
+    setPdfPreviewError('');
+    setPdfPreviewUrls([]);
+
+    void (async () => {
+      try {
+        const pdfjs = await import('pdfjs-dist');
+        pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        const data = new Uint8Array(await file.arrayBuffer());
+        const task = pdfjs.getDocument({ data });
+        const pdf = await task.promise;
+        const pageNumbers = getPreviewPageNumbers(settings.range, pdf.numPages, pdf.numPages);
+        const urls: string[] = [];
+
+        for (const pageNumber of pageNumbers) {
+          if (cancelled) return;
+          const page = await pdf.getPage(pageNumber);
+          const viewport = page.getViewport({ scale: 1.25 });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Canvas not supported');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: context, viewport }).promise;
+          urls.push(canvas.toDataURL('image/png'));
+        }
+
+        if (!cancelled) setPdfPreviewUrls(urls);
+      } catch (error) {
+        if (!cancelled) {
+          setPdfPreviewError(error instanceof Error ? error.message : 'Unable to preview PDF');
+        }
+      } finally {
+        if (!cancelled) setPdfPreviewLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [file, previewNup, settings.orientation, settings.range]);
+
+  useEffect(() => {
+    if (pdfPreviewViewportRef.current) {
+      pdfPreviewViewportRef.current.scrollTop = 0;
+    }
+  }, [pdfPreviewUrls]);
+
   const singleSelection = useMemo(() => {
     if (selected.size !== 1) return null;
     const key = [...selected][0];
@@ -217,7 +311,6 @@ export default function Dashboard() {
     selected.size === 0
       ? 'Select one or more printers above'
       : `${selected.size} printer(s) selected`;
-  const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
   const previewColumns = Math.ceil(Math.sqrt(previewNup));
   const previewRows = Math.ceil(previewNup / previewColumns);
   const paperDimensions = getPaperDimensions(settings.paper || 'A4');
@@ -670,7 +763,7 @@ export default function Dashboard() {
                   </select>
                 </label>
                 <label>
-                  Orientation
+                  Layout
                   <select
                     value={settings.orientation}
                     onChange={(e) =>
@@ -769,7 +862,8 @@ export default function Dashboard() {
                   : 'No file selected'}
               </div>
               <div
-                className={`file-preview-frame${settings.color === 'mono' ? ' is-bw' : ''}`}
+                ref={isPdf ? pdfPreviewViewportRef : undefined}
+                className={`file-preview-frame${settings.color === 'mono' ? ' is-bw' : ''}${isPdf ? ' is-pdf' : ''}`}
               >
                 {!file && (
                   <div className="file-preview-placeholder">Select a document to preview</div>
@@ -809,7 +903,55 @@ export default function Dashboard() {
                   </div>
                 )}
                 {file && isPdf && previewUrl && (
-                  <iframe src={previewUrl} title={file.name} />
+                  <>
+                    {pdfPreviewLoading && (
+                      <div className="file-preview-placeholder">Loading PDF preview...</div>
+                    )}
+                    {!pdfPreviewLoading && pdfPreviewError && (
+                      <div className="file-preview-placeholder">
+                        {pdfPreviewError}
+                      </div>
+                    )}
+                    {!pdfPreviewLoading && !pdfPreviewError && (
+                      <div className="pdf-preview-stack">
+                        {Array.from(
+                          { length: Math.ceil(pdfPreviewUrls.length / previewNup) },
+                          (_, sheetIndex) => (
+                            <div
+                              className="file-preview-sheet pdf-preview-sheet"
+                              key={sheetIndex}
+                              style={{ aspectRatio: `${previewPageWidth} / ${previewPageHeight}` }}
+                            >
+                              <div
+                                className="file-preview-sheet-grid"
+                                style={{
+                                  gridTemplateColumns: `repeat(${previewColumns}, minmax(0, 1fr))`,
+                                  gridTemplateRows: `repeat(${previewRows}, minmax(0, 1fr))`,
+                                }}
+                              >
+                                {Array.from({ length: previewNup }, (_, nupIndex) => {
+                                  const pageIndex = sheetIndex * previewNup + nupIndex;
+                                  return (
+                                    <div className="file-preview-cell" key={nupIndex}>
+                                      {pdfPreviewUrls[pageIndex] && (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={pdfPreviewUrls[pageIndex]}
+                                          alt={`${file.name} page ${pageIndex + 1}`}
+                                          className={settings.scale === 'actual' ? 'is-actual' : undefined}
+                                          style={{ transform: `scale(${previewZoom / 100})` }}
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
                 {file && !isImage && !isPdf && (
                   <div className="file-preview-placeholder">
@@ -831,7 +973,7 @@ export default function Dashboard() {
                         ? 'Short edge'
                         : 'One-sided',
                   ],
-                  ['Orientation', settings.orientation],
+                  ['Layout', settings.orientation],
                   ['Paper', settings.paper || 'A4 (default)'],
                   ['Page range', settings.range.trim() || 'All pages'],
                   ['Pages per sheet', String(previewNup)],
