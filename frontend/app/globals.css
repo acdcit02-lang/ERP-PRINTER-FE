@@ -450,11 +450,23 @@ button:disabled {
   border: 1px solid var(--border);
 }
 
-.file-preview-frame.is-pdf {
+.file-preview-frame.is-pdf,
+.file-preview-frame.is-text {
   display: block;
   overflow-x: hidden;
   overflow-y: auto;
   scroll-behavior: auto;
+}
+
+.file-preview-text {
+  min-height: 100%;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+  font: 0.82rem/1.5 Consolas, "Courier New", monospace;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .file-preview-frame img {

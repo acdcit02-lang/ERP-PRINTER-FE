@@ -11,11 +11,13 @@ import {
 import { api, getApiBase } from '@/lib/api';
 import type {
   HostInfo,
+  PeerConfig,
   PrinterInfo,
   PrintOrder,
   PrintSettings,
   QueueJob,
   ScanResult,
+  SharedPrinterHost,
   ToastState,
 } from '@/lib/types';
 
@@ -26,6 +28,16 @@ function isImageFile(file: File | null): boolean {
   return (
     type.startsWith('image/') ||
     /\.(png|jpe?g|jfif|gif|bmp|webp|tif|tiff)$/i.test(name)
+  );
+}
+
+function isTextFile(file: File | null): boolean {
+  if (!file) return false;
+  const type = (file.type || '').toLowerCase();
+  return (
+    type.startsWith('text/') ||
+    ['application/json', 'application/xml', 'application/javascript'].includes(type) ||
+    /\.(env|txt|md|csv|tsv|log|json|xml|ya?ml|ini|conf|config|toml|properties)$/i.test(file.name)
   );
 }
 
@@ -146,6 +158,8 @@ type PrintProgressState = {
 
 export default function Dashboard() {
   const [hosts, setHosts] = useState<HostInfo[]>([]);
+  const [peerRecords, setPeerRecords] = useState<PeerConfig[]>([]);
+  const [sharedPrinterHosts, setSharedPrinterHosts] = useState<SharedPrinterHost[]>([]);
   const [printers, setPrinters] = useState<PrinterInfo[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [orders, setOrders] = useState<PrintOrder[]>([]);
@@ -162,12 +176,15 @@ export default function Dashboard() {
   const [pdfPreviewUrls, setPdfPreviewUrls] = useState<string[]>([]);
   const [pdfPreviewLoading, setPdfPreviewLoading] = useState(false);
   const [pdfPreviewError, setPdfPreviewError] = useState('');
+  const [textPreviewContent, setTextPreviewContent] = useState('');
+  const [textPreviewLoading, setTextPreviewLoading] = useState(false);
+  const [textPreviewError, setTextPreviewError] = useState('');
   const pdfPreviewViewportRef = useRef<HTMLDivElement>(null);
   const [printing, setPrinting] = useState(false);
   const [printProgress, setPrintProgress] = useState<PrintProgressState | null>(null);
   const [settings, setSettings] = useState<PrintSettings>(defaultSettings);
-  const [defaultAgentAddress, setDefaultAgentAddress] = useState('');
   const [peerForm, setPeerForm] = useState({ address: '', name: '', pin: '' });
+  const [sharedHostForm, setSharedHostForm] = useState({ host: '', name: '' });
 
   const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
     setToast({ message, type });
@@ -182,16 +199,17 @@ export default function Dashboard() {
   const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
 
   const refreshAll = useCallback(async () => {
-    const data = await api<{
-      hosts?: HostInfo[];
-      printers?: PrinterInfo[];
-      defaultAgentAddress?: string;
-    }>('/api/all');
+    const [data, peerData, sharedHostData] = await Promise.all([
+      api<{ hosts?: HostInfo[]; printers?: PrinterInfo[] }>('/api/all'),
+      api<{ peers?: PeerConfig[] }>('/api/peers'),
+      api<{ sharedPrinterHosts?: SharedPrinterHost[] }>('/api/shared-printer-hosts'),
+    ]);
     const nextHosts = data.hosts || [];
     const nextPrinters = data.printers || [];
     setHosts(nextHosts);
+    setPeerRecords(peerData.peers || []);
+    setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
     setPrinters(nextPrinters);
-    setDefaultAgentAddress(data.defaultAgentAddress || '');
     const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
     setSelected((prev) => {
       const next = new Set<string>();
@@ -301,6 +319,43 @@ export default function Dashboard() {
   }, [file, previewNup, settings.orientation, settings.range]);
 
   useEffect(() => {
+    let cancelled = false;
+    setTextPreviewContent('');
+    setTextPreviewError('');
+
+    if (!file || !isTextFile(file)) {
+      setTextPreviewLoading(false);
+      return;
+    }
+
+    if (file.size > 1024 * 1024) {
+      setTextPreviewLoading(false);
+      setTextPreviewError('Text preview is limited to files up to 1 MB.');
+      return;
+    }
+
+    setTextPreviewLoading(true);
+    void file.text()
+      .then((content) => {
+        if (!cancelled) setTextPreviewContent(content);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setTextPreviewError(
+            error instanceof Error ? error.message : 'Unable to read this text file.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTextPreviewLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+
+  useEffect(() => {
     if (pdfPreviewViewportRef.current) {
       pdfPreviewViewportRef.current.scrollTop = 0;
     }
@@ -354,6 +409,62 @@ export default function Dashboard() {
     try {
       await api(`/api/peers/remove?id=${encodeURIComponent(id)}`, { method: 'POST' });
       showToast('PC removed');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
+    }
+  }
+
+  async function setPeerEnabled(peer: PeerConfig, enabled: boolean) {
+    try {
+      await api('/api/peers/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: peer.id, enabled }),
+      });
+      showToast(enabled ? 'Agent enabled' : 'Agent disabled');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Agent update failed', 'error');
+    }
+  }
+
+  async function onAddSharedPrinterHost(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      await api('/api/shared-printer-hosts/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sharedHostForm),
+      });
+      setSharedHostForm({ host: '', name: '' });
+      showToast('Shared printer PC added');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Add failed', 'error');
+    }
+  }
+
+  async function setSharedPrinterHostEnabled(host: SharedPrinterHost, enabled: boolean) {
+    try {
+      await api('/api/shared-printer-hosts/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: host.id, enabled }),
+      });
+      showToast(enabled ? 'Shared printer PC enabled' : 'Shared printer PC disabled');
+      await refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Update failed', 'error');
+    }
+  }
+
+  async function removeSharedPrinterHost(id: string) {
+    try {
+      await api(`/api/shared-printer-hosts/remove?id=${encodeURIComponent(id)}`, {
+        method: 'POST',
+      });
+      showToast('Shared printer PC removed');
       await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
@@ -546,6 +657,7 @@ export default function Dashboard() {
     ((file.type || '').toLowerCase() === 'application/pdf' ||
       file.name.toLowerCase().endsWith('.pdf'));
   const isImage = isImageFile(file);
+  const isText = isTextFile(file);
 
   return (
     <>
@@ -599,7 +711,7 @@ export default function Dashboard() {
                 <input
                   value={peerForm.address}
                   onChange={(e) => setPeerForm((form) => ({ ...form, address: e.target.value }))}
-                  placeholder={defaultAgentAddress || 'Agent-PC-IP:4001'}
+                  placeholder="Agent-PC-IP:4001"
                   required
                 />
               </label>
@@ -632,34 +744,47 @@ export default function Dashboard() {
           <section>
             <h2>Registered office PCs</h2>
             <ul className="host-list">
-              {!hosts.length && <li className="empty">No registered PCs</li>}
-              {hosts.map((h) => (
-                <li key={h.id} className="host-item">
-                  <div>
+              {!peerRecords.length && <li className="empty">No registered PCs</li>}
+              {peerRecords.map((peer) => {
+                const host = hosts.find((item) => item.id === peer.id);
+                return (
+                  <li key={peer.id} className="host-item">
                     <div>
-                      <strong>{h.name}</strong>
+                      <div>
+                        <strong>{peer.name}</strong>
+                      </div>
+                      <div className="host-meta">
+                        {peer.address} ·{' '}
+                        {!peer.enabled ? (
+                          'Disabled'
+                        ) : host?.online ? (
+                          <>
+                            <span className="status-dot online" />
+                            Online
+                          </>
+                        ) : (
+                          <>
+                            <span className="status-dot offline" />
+                            Offline
+                          </>
+                        )}
+                      </div>
+                      {host?.error ? <div className="host-meta">{host.error}</div> : null}
+                      <label className="host-meta">
+                        <input
+                          type="checkbox"
+                          checked={peer.enabled}
+                          onChange={(event) => setPeerEnabled(peer, event.target.checked)}
+                        />
+                        Enabled
+                      </label>
                     </div>
-                    <div className="host-meta">
-                      {h.address} ·{' '}
-                      {h.online ? (
-                        <>
-                          <span className="status-dot online" />
-                          Online
-                        </>
-                      ) : (
-                        <>
-                          <span className="status-dot offline" />
-                          Offline
-                        </>
-                      )}
-                    </div>
-                    {h.error ? <div className="host-meta">{h.error}</div> : null}
-                  </div>
-                  <button type="button" className="danger" onClick={() => removePeer(h.id)}>
-                    Remove
-                  </button>
-                </li>
-              ))}
+                    <button type="button" className="danger" onClick={() => removePeer(peer.id)}>
+                      Remove
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
           <section>
@@ -692,6 +817,69 @@ export default function Dashboard() {
             </ul>
           </section>
         </div>
+
+        <section>
+          <h2>Shared printer PCs</h2>
+          <form onSubmit={onAddSharedPrinterHost}>
+            <div className="form-row">
+              <label>
+                Printer PC hostname / IP
+                <input
+                  value={sharedHostForm.host}
+                  onChange={(event) =>
+                    setSharedHostForm((form) => ({ ...form, host: event.target.value }))
+                  }
+                  placeholder="192.168.29.123"
+                  required
+                />
+              </label>
+              <label>
+                Display name
+                <input
+                  value={sharedHostForm.name}
+                  onChange={(event) =>
+                    setSharedHostForm((form) => ({ ...form, name: event.target.value }))
+                  }
+                  placeholder="Printer-PC"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit">Add shared PC</button>
+              <span className="muted">Only enabled PCs are queried by the Agent</span>
+            </div>
+          </form>
+          <ul className="host-list">
+            {!sharedPrinterHosts.length && (
+              <li className="empty">No shared printer PCs registered</li>
+            )}
+            {sharedPrinterHosts.map((host) => (
+              <li key={host.id} className="host-item">
+                <div>
+                  <strong>{host.name}</strong>
+                  <div className="host-meta">{host.host}</div>
+                  <label className="host-meta">
+                    <input
+                      type="checkbox"
+                      checked={host.enabled}
+                      onChange={(event) =>
+                        setSharedPrinterHostEnabled(host, event.target.checked)
+                      }
+                    />
+                    Enabled
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => removeSharedPrinterHost(host.id)}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section>
           <h2>Printers</h2>
@@ -880,7 +1068,7 @@ export default function Dashboard() {
               </div>
               <div
                 ref={isPdf ? pdfPreviewViewportRef : undefined}
-                className={`file-preview-frame${settings.color === 'mono' ? ' is-bw' : ''}${isPdf ? ' is-pdf' : ''}`}
+                className={`file-preview-frame${settings.color === 'mono' ? ' is-bw' : ''}${isPdf ? ' is-pdf' : ''}${isText ? ' is-text' : ''}`}
               >
                 {!file && (
                   <div className="file-preview-placeholder">Select a document to preview</div>
@@ -970,7 +1158,16 @@ export default function Dashboard() {
                     )}
                   </>
                 )}
-                {file && !isImage && !isPdf && (
+                {file && isText && (
+                  textPreviewLoading ? (
+                    <div className="file-preview-placeholder">Loading text preview...</div>
+                  ) : textPreviewError ? (
+                    <div className="file-preview-placeholder">{textPreviewError}</div>
+                  ) : (
+                    <pre className="file-preview-text">{textPreviewContent}</pre>
+                  )
+                )}
+                {file && !isImage && !isPdf && !isText && (
                   <div className="file-preview-placeholder">
                     Preview not available for this file type.
                     <br />

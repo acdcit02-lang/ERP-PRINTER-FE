@@ -444,11 +444,22 @@ button:disabled {
   overflow: auto;
 }
 
-.file-preview-frame.is-pdf {
+.file-preview-frame.is-pdf, .file-preview-frame.is-text {
   scroll-behavior: auto;
   display: block;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.file-preview-text {
+  min-height: 100%;
+  color: var(--text);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 1rem;
+  font: .82rem / 1.5 Consolas, Courier New, monospace;
 }
 
 .file-preview-frame img {

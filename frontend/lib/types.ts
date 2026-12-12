@@ -9,6 +9,20 @@ export type HostInfo = {
   info?: Record<string, unknown> | null;
 };
 
+export type PeerConfig = {
+  id: string;
+  name: string;
+  address: string;
+  enabled: boolean;
+};
+
+export type SharedPrinterHost = {
+  id: string;
+  name: string;
+  host: string;
+  enabled: boolean;
+};
+
 export type PrinterInfo = {
   name: string;
   host: string;
