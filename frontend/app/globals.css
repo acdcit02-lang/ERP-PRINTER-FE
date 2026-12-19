@@ -214,13 +214,23 @@ button:disabled {
   gap: 0.75rem;
 }
 
+.host-item label,
 .printer-item label {
   flex-direction: row;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.5rem;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   cursor: pointer;
+}
+
+input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--accent);
 }
 
 .printer-meta,

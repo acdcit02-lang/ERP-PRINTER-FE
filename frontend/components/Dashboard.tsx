@@ -8,7 +8,23 @@ import {
   useRef,
   useState,
 } from 'react';
-import { api, getApiBase } from '@/lib/api';
+import {
+  addPeer,
+  addSharedPrinterHost,
+  cancelJob as cancelPrinterJob,
+  getAll,
+  getAllOrders,
+  getApiBase,
+  getJobs,
+  getPeers,
+  getSharedPrinterHosts,
+  printDocument,
+  removePeer as removePeerApi,
+  removeSharedPrinterHost as removeSharedPrinterHostApi,
+  scanNetwork as scanNetworkApi,
+  updatePeer,
+  updateSharedPrinterHost,
+} from '@/services';
 import type {
   HostInfo,
   PeerConfig,
@@ -185,6 +201,8 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<PrintSettings>(defaultSettings);
   const [peerForm, setPeerForm] = useState({ address: '', name: '', pin: '' });
   const [sharedHostForm, setSharedHostForm] = useState({ host: '', name: '' });
+  const refreshSeqRef = useRef(0);
+  const refreshInFlightRef = useRef(false);
 
   const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
     setToast({ message, type });
@@ -198,28 +216,36 @@ export default function Dashboard() {
 
   const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
 
-  const refreshAll = useCallback(async () => {
-    const [data, peerData, sharedHostData] = await Promise.all([
-      api<{ hosts?: HostInfo[]; printers?: PrinterInfo[] }>('/api/all'),
-      api<{ peers?: PeerConfig[] }>('/api/peers'),
-      api<{ sharedPrinterHosts?: SharedPrinterHost[] }>('/api/shared-printer-hosts'),
-    ]);
-    const nextHosts = data.hosts || [];
-    const nextPrinters = data.printers || [];
-    setHosts(nextHosts);
-    setPeerRecords(peerData.peers || []);
-    setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
-    setPrinters(nextPrinters);
-    const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
-    setSelected((prev) => {
-      const next = new Set<string>();
-      for (const key of prev) if (valid.has(key)) next.add(key);
-      return next;
-    });
+  const refreshAll = useCallback(async (options?: { force?: boolean }) => {
+    if (refreshInFlightRef.current && !options?.force) return;
+    const seq = ++refreshSeqRef.current;
+    refreshInFlightRef.current = true;
+    try {
+      const [data, peerData, sharedHostData] = await Promise.all([
+        getAll(),
+        getPeers(),
+        getSharedPrinterHosts(),
+      ]);
+      if (seq !== refreshSeqRef.current) return;
+      const nextHosts = data.hosts || [];
+      const nextPrinters = data.printers || [];
+      setHosts(nextHosts);
+      setPeerRecords(peerData.peers || []);
+      setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
+      setPrinters(nextPrinters);
+      const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
+      setSelected((prev) => {
+        const next = new Set<string>();
+        for (const key of prev) if (valid.has(key)) next.add(key);
+        return next;
+      });
+    } finally {
+      if (seq === refreshSeqRef.current) refreshInFlightRef.current = false;
+    }
   }, []);
 
   const refreshOrders = useCallback(async () => {
-    const data = await api<{ orders?: PrintOrder[] }>('/api/all_orders');
+    const data = await getAllOrders();
     const list = [...(data.orders || [])].sort((a, b) => {
       const tb = Number(b.ts) || 0;
       const ta = Number(a.ts) || 0;
@@ -232,13 +258,21 @@ export default function Dashboard() {
   useEffect(() => {
     (async () => {
       try {
-        await refreshAll();
+        await refreshAll({ force: true });
         await refreshOrders();
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Failed to load', 'error');
       }
     })();
   }, [refreshAll, refreshOrders, showToast]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      refreshAll().catch(() => {});
+      refreshOrders().catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [refreshAll, refreshOrders]);
 
   useEffect(() => {
     setPreviewImageDimensions(null);
@@ -392,14 +426,10 @@ export default function Dashboard() {
   async function onAddPeer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
-      await api('/api/peers/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(peerForm),
-      });
+      await addPeer(peerForm);
       setPeerForm({ address: '', name: '', pin: '' });
       showToast('PC registered');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
@@ -407,65 +437,76 @@ export default function Dashboard() {
 
   async function removePeer(id: string) {
     try {
-      await api(`/api/peers/remove?id=${encodeURIComponent(id)}`, { method: 'POST' });
+      await removePeerApi(id);
       showToast('PC removed');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
     }
   }
 
   async function setPeerEnabled(peer: PeerConfig, enabled: boolean) {
-    try {
-      await api('/api/peers/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: peer.id, enabled }),
+    setPeerRecords((prev) =>
+      prev.map((item) => (item.id === peer.id ? { ...item, enabled } : item))
+    );
+    if (!enabled) {
+      setHosts((prev) => prev.filter((item) => item.id !== peer.id));
+      setPrinters((prev) => prev.filter((item) => item.host !== peer.id));
+      setSelected((prev) => {
+        const next = new Set<string>();
+        for (const key of prev) {
+          if (!key.startsWith(`${peer.id}::`)) next.add(key);
+        }
+        return next;
       });
+    }
+    try {
+      await updatePeer({ id: peer.id, enabled });
       showToast(enabled ? 'Agent enabled' : 'Agent disabled');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
+      setPeerRecords((prev) =>
+        prev.map((item) => (item.id === peer.id ? { ...item, enabled: peer.enabled } : item))
+      );
       showToast(err instanceof Error ? err.message : 'Agent update failed', 'error');
+      await refreshAll({ force: true }).catch(() => {});
     }
   }
 
   async function onAddSharedPrinterHost(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
-      await api('/api/shared-printer-hosts/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sharedHostForm),
-      });
+      await addSharedPrinterHost(sharedHostForm);
       setSharedHostForm({ host: '', name: '' });
       showToast('Shared printer PC added');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
   }
 
   async function setSharedPrinterHostEnabled(host: SharedPrinterHost, enabled: boolean) {
+    setSharedPrinterHosts((prev) =>
+      prev.map((item) => (item.id === host.id ? { ...item, enabled } : item))
+    );
     try {
-      await api('/api/shared-printer-hosts/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: host.id, enabled }),
-      });
+      await updateSharedPrinterHost({ id: host.id, enabled });
       showToast(enabled ? 'Shared printer PC enabled' : 'Shared printer PC disabled');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
+      setSharedPrinterHosts((prev) =>
+        prev.map((item) => (item.id === host.id ? { ...item, enabled: host.enabled } : item))
+      );
       showToast(err instanceof Error ? err.message : 'Update failed', 'error');
+      await refreshAll({ force: true }).catch(() => {});
     }
   }
 
   async function removeSharedPrinterHost(id: string) {
     try {
-      await api(`/api/shared-printer-hosts/remove?id=${encodeURIComponent(id)}`, {
-        method: 'POST',
-      });
+      await removeSharedPrinterHostApi(id);
       showToast('Shared printer PC removed');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
     }
@@ -474,7 +515,7 @@ export default function Dashboard() {
   async function scanNetwork() {
     setScanItems([]);
     try {
-      const data = await api<{ discovered?: ScanResult[] }>('/api/scan');
+      const data = await scanNetworkApi();
       setScanItems(data.discovered || []);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Scan failed', 'error');
@@ -484,13 +525,9 @@ export default function Dashboard() {
 
   async function addFromScan(address: string, name: string) {
     try {
-      await api('/api/peers/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address, name, pin: '' }),
-      });
+      await addPeer({ address, name, pin: '' });
       showToast('Agent added');
-      await refreshAll();
+      await refreshAll({ force: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
@@ -503,11 +540,7 @@ export default function Dashboard() {
       return;
     }
     try {
-      const qs = new URLSearchParams({
-        host: singleSelection.host,
-        printer: singleSelection.printer,
-      });
-      const data = await api<{ jobs?: QueueJob[] }>(`/api/jobs?${qs}`);
+      const data = await getJobs(singleSelection.host, singleSelection.printer);
       setJobs(data.jobs || []);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Queue failed', 'error');
@@ -517,12 +550,7 @@ export default function Dashboard() {
   async function cancelJob(id: string | number) {
     if (!singleSelection) return;
     try {
-      const qs = new URLSearchParams({
-        host: singleSelection.host,
-        printer: singleSelection.printer,
-        id: String(id),
-      });
-      await api(`/api/cancel?${qs}`, { method: 'POST' });
+      await cancelPrinterJob(singleSelection.host, singleSelection.printer, id);
       showToast('Cancel requested');
       await loadQueue();
     } catch (err) {
@@ -577,7 +605,6 @@ export default function Dashboard() {
         const key = targets[index];
         const [host, ...rest] = key.split('::');
         const printer = rest.join('::');
-        const qs = new URLSearchParams({ host, printer, ...settings });
         setPrintProgress({
           phase: 'printing',
           filename: file.name,
@@ -589,13 +616,12 @@ export default function Dashboard() {
         });
 
         try {
-          await api(`/api/print?${qs}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/octet-stream',
-              'X-Filename': filename,
-            },
-            body: buffer,
+          await printDocument({
+            host,
+            printer,
+            filename,
+            buffer,
+            settings,
           });
           successes += 1;
         } catch (err) {
@@ -625,7 +651,7 @@ export default function Dashboard() {
         failures,
       });
       if (failures.length) showToast(failures[0].slice(0, 180), 'error');
-      else showToast(`Print sent to ${successes} printer(s)`);
+      else showToast(`Printed on ${successes} printer(s)`);
 
       try {
         await refreshOrders();
@@ -672,7 +698,7 @@ export default function Dashboard() {
             className="secondary"
             onClick={async () => {
               try {
-                await refreshAll();
+                await refreshAll({ force: true });
                 showToast('Printers refreshed');
               } catch (err) {
                 showToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
@@ -769,7 +795,9 @@ export default function Dashboard() {
                           </>
                         )}
                       </div>
-                      {host?.error ? <div className="host-meta">{host.error}</div> : null}
+                      {peer.enabled && host?.error ? (
+                        <div className="host-meta">{host.error}</div>
+                      ) : null}
                       <label className="host-meta">
                         <input
                           type="checkbox"
@@ -1289,9 +1317,9 @@ export default function Dashboard() {
               {printProgress.phase === 'preparing' &&
                 `Preparing ${printProgress.filename}`}
               {printProgress.phase === 'printing' &&
-                `Sending to ${printProgress.currentPrinter} (${printProgress.completed + 1} of ${printProgress.total})`}
+                `Waiting for ${printProgress.currentPrinter} to finish printing (${printProgress.completed + 1} of ${printProgress.total})`}
               {printProgress.phase === 'done' &&
-                `Print request sent to ${printProgress.successes} printer(s).`}
+                `Printed on ${printProgress.successes} printer(s).`}
               {printProgress.phase === 'partial' &&
                 `${printProgress.successes} printer(s) accepted the request; ${printProgress.failures.length} failed.`}
               {printProgress.phase === 'failed' &&
@@ -1328,8 +1356,7 @@ export default function Dashboard() {
               </ul>
             )}
             <p className="print-progress-note">
-              The Hub confirms the request was handed to the printer system; physical paper
-              output depends on the printer reporting its status.
+              The request stays open until the printer finishes the job.
             </p>
             {!printing && (
               <div className="actions print-modal-actions">

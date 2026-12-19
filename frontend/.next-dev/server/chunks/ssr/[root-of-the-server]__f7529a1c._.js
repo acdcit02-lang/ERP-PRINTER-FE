@@ -683,7 +683,7 @@ function Dashboard() {
                 failures
             });
             if (failures.length) showToast(failures[0].slice(0, 180), 'error');
-            else showToast(`Print sent to ${successes} printer(s)`);
+            else showToast(`Printed on ${successes} printer(s)`);
             try {
                 await refreshOrders();
             } catch (err) {
@@ -2429,8 +2429,8 @@ function Dashboard() {
                             className: "print-progress-message",
                             children: [
                                 printProgress.phase === 'preparing' && `Preparing ${printProgress.filename}`,
-                                printProgress.phase === 'printing' && `Sending to ${printProgress.currentPrinter} (${printProgress.completed + 1} of ${printProgress.total})`,
-                                printProgress.phase === 'done' && `Print request sent to ${printProgress.successes} printer(s).`,
+                                printProgress.phase === 'printing' && `Waiting for ${printProgress.currentPrinter} to finish printing (${printProgress.completed + 1} of ${printProgress.total})`,
+                                printProgress.phase === 'done' && `Printed on ${printProgress.successes} printer(s).`,
                                 printProgress.phase === 'partial' && `${printProgress.successes} printer(s) accepted the request; ${printProgress.failures.length} failed.`,
                                 printProgress.phase === 'failed' && (printProgress.successes ? `The request failed on ${printProgress.failures.length} printer(s).` : 'The print request could not be completed.')
                             ]
@@ -2499,7 +2499,7 @@ function Dashboard() {
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                             className: "print-progress-note",
-                            children: "The Hub confirms the request was handed to the printer system; physical paper output depends on the printer reporting its status."
+                            children: "The request stays open until the printer finishes the job."
                         }, void 0, false, {
                             fileName: "[project]/components/Dashboard.tsx",
                             lineNumber: 1330,
@@ -2513,12 +2513,12 @@ function Dashboard() {
                                 children: "Close"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 1336,
+                                lineNumber: 1335,
                                 columnNumber: 17
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1335,
+                            lineNumber: 1334,
                             columnNumber: 15
                         }, this)
                     ]
@@ -2537,7 +2537,7 @@ function Dashboard() {
                 children: toast.message
             }, void 0, false, {
                 fileName: "[project]/components/Dashboard.tsx",
-                lineNumber: 1345,
+                lineNumber: 1344,
                 columnNumber: 17
             }, this)
         ]

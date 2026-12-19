@@ -7,14 +7,14 @@ export function getApiBase(): string {
   return API_BASE;
 }
 
-export async function api<T = unknown>(
+export async function apiRequest<T = unknown>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
   const res = await fetch(url, options);
-  let data: unknown = null;
   const text = await res.text();
+  let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
@@ -26,4 +26,12 @@ export async function api<T = unknown>(
     throw new Error(msg);
   }
   return data as T;
+}
+
+export function jsonPost(body: unknown): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
 }
