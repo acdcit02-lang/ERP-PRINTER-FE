@@ -365,8 +365,6 @@ function Dashboard() {
         host: '',
         name: ''
     });
-    const refreshSeqRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRef"])(0);
-    const refreshInFlightRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRef"])(false);
     const showToast = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "Dashboard.useCallback[showToast]": function(message) {
             let type = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 'success';
@@ -385,36 +383,28 @@ function Dashboard() {
     }
     const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
     const refreshAll = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
-        "Dashboard.useCallback[refreshAll]": async (options)=>{
-            if (refreshInFlightRef.current && !(options === null || options === void 0 ? void 0 : options.force)) return;
-            const seq = ++refreshSeqRef.current;
-            refreshInFlightRef.current = true;
-            try {
-                const [data, peerData, sharedHostData] = await Promise.all([
-                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getAll"])(),
-                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getPeers"])(),
-                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getSharedPrinterHosts"])()
-                ]);
-                if (seq !== refreshSeqRef.current) return;
-                const nextHosts = data.hosts || [];
-                const nextPrinters = data.printers || [];
-                setHosts(nextHosts);
-                setPeerRecords(peerData.peers || []);
-                setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
-                setPrinters(nextPrinters);
-                const valid = new Set(nextPrinters.map({
-                    "Dashboard.useCallback[refreshAll]": (p)=>"".concat(p.host, "::").concat(p.name)
-                }["Dashboard.useCallback[refreshAll]"]));
-                setSelected({
-                    "Dashboard.useCallback[refreshAll]": (prev)=>{
-                        const next = new Set();
-                        for (const key of prev)if (valid.has(key)) next.add(key);
-                        return next;
-                    }
-                }["Dashboard.useCallback[refreshAll]"]);
-            } finally{
-                if (seq === refreshSeqRef.current) refreshInFlightRef.current = false;
-            }
+        "Dashboard.useCallback[refreshAll]": async ()=>{
+            const [data, peerData, sharedHostData] = await Promise.all([
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getAll"])(),
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getPeers"])(),
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getSharedPrinterHosts"])()
+            ]);
+            const nextHosts = data.hosts || [];
+            const nextPrinters = data.printers || [];
+            setHosts(nextHosts);
+            setPeerRecords(peerData.peers || []);
+            setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
+            setPrinters(nextPrinters);
+            const valid = new Set(nextPrinters.map({
+                "Dashboard.useCallback[refreshAll]": (p)=>"".concat(p.host, "::").concat(p.name)
+            }["Dashboard.useCallback[refreshAll]"]));
+            setSelected({
+                "Dashboard.useCallback[refreshAll]": (prev)=>{
+                    const next = new Set();
+                    for (const key of prev)if (valid.has(key)) next.add(key);
+                    return next;
+                }
+            }["Dashboard.useCallback[refreshAll]"]);
         }
     }["Dashboard.useCallback[refreshAll]"], []);
     const refreshOrders = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
@@ -438,9 +428,7 @@ function Dashboard() {
             ({
                 "Dashboard.useEffect": async ()=>{
                     try {
-                        await refreshAll({
-                            force: true
-                        });
+                        await refreshAll();
                         await refreshOrders();
                     } catch (err) {
                         showToast(err instanceof Error ? err.message : 'Failed to load', 'error');
@@ -452,26 +440,6 @@ function Dashboard() {
         refreshAll,
         refreshOrders,
         showToast
-    ]);
-    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
-        "Dashboard.useEffect": ()=>{
-            const timer = window.setInterval({
-                "Dashboard.useEffect.timer": ()=>{
-                    refreshAll().catch({
-                        "Dashboard.useEffect.timer": ()=>{}
-                    }["Dashboard.useEffect.timer"]);
-                    refreshOrders().catch({
-                        "Dashboard.useEffect.timer": ()=>{}
-                    }["Dashboard.useEffect.timer"]);
-                }
-            }["Dashboard.useEffect.timer"], 5000);
-            return ({
-                "Dashboard.useEffect": ()=>window.clearInterval(timer)
-            })["Dashboard.useEffect"];
-        }
-    }["Dashboard.useEffect"], [
-        refreshAll,
-        refreshOrders
     ]);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
         "Dashboard.useEffect": ()=>{
@@ -649,9 +617,7 @@ function Dashboard() {
                 pin: ''
             });
             showToast('PC registered');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Add failed', 'error');
         }
@@ -660,9 +626,7 @@ function Dashboard() {
         try {
             await (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["removePeer"])(id);
             showToast('PC removed');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
         }
@@ -689,18 +653,14 @@ function Dashboard() {
                 enabled
             });
             showToast(enabled ? 'Agent enabled' : 'Agent disabled');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             setPeerRecords((prev)=>prev.map((item)=>item.id === peer.id ? {
                         ...item,
                         enabled: peer.enabled
                     } : item));
             showToast(err instanceof Error ? err.message : 'Agent update failed', 'error');
-            await refreshAll({
-                force: true
-            }).catch(()=>{});
+            await refreshAll().catch(()=>{});
         }
     }
     async function onAddSharedPrinterHost(e) {
@@ -712,9 +672,7 @@ function Dashboard() {
                 name: ''
             });
             showToast('Shared printer PC added');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Add failed', 'error');
         }
@@ -730,27 +688,21 @@ function Dashboard() {
                 enabled
             });
             showToast(enabled ? 'Shared printer PC enabled' : 'Shared printer PC disabled');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             setSharedPrinterHosts((prev)=>prev.map((item)=>item.id === host.id ? {
                         ...item,
                         enabled: host.enabled
                     } : item));
             showToast(err instanceof Error ? err.message : 'Update failed', 'error');
-            await refreshAll({
-                force: true
-            }).catch(()=>{});
+            await refreshAll().catch(()=>{});
         }
     }
     async function removeSharedPrinterHost(id) {
         try {
             await (0, __TURBOPACK__imported__module__$5b$project$5d2f$services$2f$hubService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["removeSharedPrinterHost"])(id);
             showToast('Shared printer PC removed');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
         }
@@ -773,9 +725,7 @@ function Dashboard() {
                 pin: ''
             });
             showToast('Agent added');
-            await refreshAll({
-                force: true
-            });
+            await refreshAll();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Add failed', 'error');
         }
@@ -932,7 +882,7 @@ function Dashboard() {
                                 children: "Print Hub"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 692,
+                                lineNumber: 674,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -942,13 +892,13 @@ function Dashboard() {
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 693,
+                                lineNumber: 675,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 691,
+                        lineNumber: 673,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -959,9 +909,7 @@ function Dashboard() {
                                 className: "secondary",
                                 onClick: async ()=>{
                                     try {
-                                        await refreshAll({
-                                            force: true
-                                        });
+                                        await refreshAll();
                                         showToast('Printers refreshed');
                                     } catch (err) {
                                         showToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
@@ -970,7 +918,7 @@ function Dashboard() {
                                 children: "Refresh printers"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 696,
+                                lineNumber: 678,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -980,7 +928,7 @@ function Dashboard() {
                                 children: "Scan network"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 710,
+                                lineNumber: 692,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -997,19 +945,19 @@ function Dashboard() {
                                 children: "Refresh history"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 713,
+                                lineNumber: 695,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 695,
+                        lineNumber: 677,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/Dashboard.tsx",
-                lineNumber: 690,
+                lineNumber: 672,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("main", {
@@ -1020,7 +968,7 @@ function Dashboard() {
                                 children: "Add office PC / printer agent"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 732,
+                                lineNumber: 714,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -1042,13 +990,13 @@ function Dashboard() {
                                                         required: true
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 737,
+                                                        lineNumber: 719,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 735,
+                                                lineNumber: 717,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1063,13 +1011,13 @@ function Dashboard() {
                                                         placeholder: "Office-PC-1"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 746,
+                                                        lineNumber: 728,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 744,
+                                                lineNumber: 726,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1085,19 +1033,19 @@ function Dashboard() {
                                                         placeholder: "optional"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 754,
+                                                        lineNumber: 736,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 752,
+                                                lineNumber: 734,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 734,
+                                        lineNumber: 716,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1108,7 +1056,7 @@ function Dashboard() {
                                                 children: "Add PC"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 763,
+                                                lineNumber: 745,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1116,25 +1064,25 @@ function Dashboard() {
                                                 children: "Registers an Agent running on the office LAN"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 764,
+                                                lineNumber: 746,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 762,
+                                        lineNumber: 744,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 733,
+                                lineNumber: 715,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 731,
+                        lineNumber: 713,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1146,7 +1094,7 @@ function Dashboard() {
                                         children: "Registered office PCs"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 771,
+                                        lineNumber: 753,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -1157,7 +1105,7 @@ function Dashboard() {
                                                 children: "No registered PCs"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 773,
+                                                lineNumber: 755,
                                                 columnNumber: 39
                                             }, this),
                                             peerRecords.map((peer)=>{
@@ -1172,12 +1120,12 @@ function Dashboard() {
                                                                         children: peer.name
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 780,
+                                                                        lineNumber: 762,
                                                                         columnNumber: 25
                                                                     }, this)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 779,
+                                                                    lineNumber: 761,
                                                                     columnNumber: 23
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1192,7 +1140,7 @@ function Dashboard() {
                                                                                     className: "status-dot online"
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                                    lineNumber: 788,
+                                                                                    lineNumber: 770,
                                                                                     columnNumber: 29
                                                                                 }, this),
                                                                                 "Online"
@@ -1203,7 +1151,7 @@ function Dashboard() {
                                                                                     className: "status-dot offline"
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                                    lineNumber: 793,
+                                                                                    lineNumber: 775,
                                                                                     columnNumber: 29
                                                                                 }, this),
                                                                                 "Offline"
@@ -1212,7 +1160,7 @@ function Dashboard() {
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 782,
+                                                                    lineNumber: 764,
                                                                     columnNumber: 23
                                                                 }, this),
                                                                 peer.enabled && (host === null || host === void 0 ? void 0 : host.error) ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1220,7 +1168,7 @@ function Dashboard() {
                                                                     children: host.error
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 799,
+                                                                    lineNumber: 781,
                                                                     columnNumber: 25
                                                                 }, this) : null,
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1232,20 +1180,20 @@ function Dashboard() {
                                                                             onChange: (event)=>setPeerEnabled(peer, event.target.checked)
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                                            lineNumber: 802,
+                                                                            lineNumber: 784,
                                                                             columnNumber: 25
                                                                         }, this),
                                                                         "Enabled"
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 801,
+                                                                    lineNumber: 783,
                                                                     columnNumber: 23
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 778,
+                                                            lineNumber: 760,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1255,26 +1203,26 @@ function Dashboard() {
                                                             children: "Remove"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 810,
+                                                            lineNumber: 792,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, peer.id, true, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 777,
+                                                    lineNumber: 759,
                                                     columnNumber: 19
                                                 }, this);
                                             })
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 772,
+                                        lineNumber: 754,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 770,
+                                lineNumber: 752,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1283,7 +1231,7 @@ function Dashboard() {
                                         children: "Network scan results"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 819,
+                                        lineNumber: 801,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -1294,7 +1242,7 @@ function Dashboard() {
                                                 children: "Click “Scan network” to discover Agents"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 822,
+                                                lineNumber: 804,
                                                 columnNumber: 17
                                             }, this),
                                             scanItems && !scanItems.length && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("li", {
@@ -1302,7 +1250,7 @@ function Dashboard() {
                                                 children: "No new Agents found"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 825,
+                                                lineNumber: 807,
                                                 columnNumber: 17
                                             }, this),
                                             scanItems === null || scanItems === void 0 ? void 0 : scanItems.map((d)=>{
@@ -1317,7 +1265,7 @@ function Dashboard() {
                                                                     children: name
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 832,
+                                                                    lineNumber: 814,
                                                                     columnNumber: 23
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1325,13 +1273,13 @@ function Dashboard() {
                                                                     children: d.address
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 833,
+                                                                    lineNumber: 815,
                                                                     columnNumber: 23
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 831,
+                                                            lineNumber: 813,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1341,32 +1289,32 @@ function Dashboard() {
                                                             children: "Add"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 835,
+                                                            lineNumber: 817,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, d.address, true, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 830,
+                                                    lineNumber: 812,
                                                     columnNumber: 19
                                                 }, this);
                                             })
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 820,
+                                        lineNumber: 802,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 818,
+                                lineNumber: 800,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 769,
+                        lineNumber: 751,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1375,7 +1323,7 @@ function Dashboard() {
                                 children: "Shared printer PCs"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 850,
+                                lineNumber: 832,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -1397,13 +1345,13 @@ function Dashboard() {
                                                         required: true
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 855,
+                                                        lineNumber: 837,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 853,
+                                                lineNumber: 835,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1418,19 +1366,19 @@ function Dashboard() {
                                                         placeholder: "Printer-PC"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 866,
+                                                        lineNumber: 848,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 864,
+                                                lineNumber: 846,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 852,
+                                        lineNumber: 834,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1441,7 +1389,7 @@ function Dashboard() {
                                                 children: "Add shared PC"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 876,
+                                                lineNumber: 858,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1449,19 +1397,19 @@ function Dashboard() {
                                                 children: "Only enabled PCs are queried by the Agent"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 877,
+                                                lineNumber: 859,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 875,
+                                        lineNumber: 857,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 851,
+                                lineNumber: 833,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -1472,7 +1420,7 @@ function Dashboard() {
                                         children: "No shared printer PCs registered"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 882,
+                                        lineNumber: 864,
                                         columnNumber: 15
                                     }, this),
                                     sharedPrinterHosts.map((host)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("li", {
@@ -1484,7 +1432,7 @@ function Dashboard() {
                                                             children: host.name
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 887,
+                                                            lineNumber: 869,
                                                             columnNumber: 19
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1492,7 +1440,7 @@ function Dashboard() {
                                                             children: host.host
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 888,
+                                                            lineNumber: 870,
                                                             columnNumber: 19
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1504,20 +1452,20 @@ function Dashboard() {
                                                                     onChange: (event)=>setSharedPrinterHostEnabled(host, event.target.checked)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 890,
+                                                                    lineNumber: 872,
                                                                     columnNumber: 21
                                                                 }, this),
                                                                 "Enabled"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 889,
+                                                            lineNumber: 871,
                                                             columnNumber: 19
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 886,
+                                                    lineNumber: 868,
                                                     columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1527,25 +1475,25 @@ function Dashboard() {
                                                     children: "Remove"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 900,
+                                                    lineNumber: 882,
                                                     columnNumber: 17
                                                 }, this)
                                             ]
                                         }, host.id, true, {
                                             fileName: "[project]/components/Dashboard.tsx",
-                                            lineNumber: 885,
+                                            lineNumber: 867,
                                             columnNumber: 15
                                         }, this))
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 880,
+                                lineNumber: 862,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 849,
+                        lineNumber: 831,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1554,7 +1502,7 @@ function Dashboard() {
                                 children: "Printers"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 913,
+                                lineNumber: 895,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -1565,7 +1513,7 @@ function Dashboard() {
                                         children: "No printers available from online Agents"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 916,
+                                        lineNumber: 898,
                                         columnNumber: 15
                                     }, this),
                                     printers.map((p)=>{
@@ -1580,7 +1528,7 @@ function Dashboard() {
                                                         onChange: (e)=>togglePrinter(key, e.target.checked)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 923,
+                                                        lineNumber: 905,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1589,7 +1537,7 @@ function Dashboard() {
                                                                 children: p.name
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 929,
+                                                                lineNumber: 911,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1602,37 +1550,37 @@ function Dashboard() {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 930,
+                                                                lineNumber: 912,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 928,
+                                                        lineNumber: 910,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 922,
+                                                lineNumber: 904,
                                                 columnNumber: 19
                                             }, this)
                                         }, key, false, {
                                             fileName: "[project]/components/Dashboard.tsx",
-                                            lineNumber: 921,
+                                            lineNumber: 903,
                                             columnNumber: 17
                                         }, this);
                                     })
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 914,
+                                lineNumber: 896,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 912,
+                        lineNumber: 894,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1641,7 +1589,7 @@ function Dashboard() {
                                 children: "Print document"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 945,
+                                lineNumber: 927,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1665,13 +1613,13 @@ function Dashboard() {
                                                                 }
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 951,
+                                                                lineNumber: 933,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 949,
+                                                        lineNumber: 931,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1688,13 +1636,13 @@ function Dashboard() {
                                                                         }))
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 959,
+                                                                lineNumber: 941,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 957,
+                                                        lineNumber: 939,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1712,7 +1660,7 @@ function Dashboard() {
                                                                         children: "Color"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 973,
+                                                                        lineNumber: 955,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1720,19 +1668,19 @@ function Dashboard() {
                                                                         children: "Black & White"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 974,
+                                                                        lineNumber: 956,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 969,
+                                                                lineNumber: 951,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 967,
+                                                        lineNumber: 949,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1750,7 +1698,7 @@ function Dashboard() {
                                                                         children: "One-sided"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 983,
+                                                                        lineNumber: 965,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1758,7 +1706,7 @@ function Dashboard() {
                                                                         children: "Long edge"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 984,
+                                                                        lineNumber: 966,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1766,19 +1714,19 @@ function Dashboard() {
                                                                         children: "Short edge"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 985,
+                                                                        lineNumber: 967,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 979,
+                                                                lineNumber: 961,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 977,
+                                                        lineNumber: 959,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1796,7 +1744,7 @@ function Dashboard() {
                                                                         children: "Auto"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 996,
+                                                                        lineNumber: 978,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1804,7 +1752,7 @@ function Dashboard() {
                                                                         children: "Portrait"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 997,
+                                                                        lineNumber: 979,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1812,19 +1760,19 @@ function Dashboard() {
                                                                         children: "Landscape"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 998,
+                                                                        lineNumber: 980,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 990,
+                                                                lineNumber: 972,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 988,
+                                                        lineNumber: 970,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1839,13 +1787,13 @@ function Dashboard() {
                                                                 placeholder: "A4"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1003,
+                                                                lineNumber: 985,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1001,
+                                                        lineNumber: 983,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1860,13 +1808,13 @@ function Dashboard() {
                                                                 placeholder: "1-3,5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1011,
+                                                                lineNumber: 993,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1009,
+                                                        lineNumber: 991,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1883,13 +1831,13 @@ function Dashboard() {
                                                                         }))
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1019,
+                                                                lineNumber: 1001,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1017,
+                                                        lineNumber: 999,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1907,7 +1855,7 @@ function Dashboard() {
                                                                         children: "Fit"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1033,
+                                                                        lineNumber: 1015,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1915,7 +1863,7 @@ function Dashboard() {
                                                                         children: "Actual"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1034,
+                                                                        lineNumber: 1016,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1923,19 +1871,19 @@ function Dashboard() {
                                                                         children: "Custom"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1035,
+                                                                        lineNumber: 1017,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1029,
+                                                                lineNumber: 1011,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1027,
+                                                        lineNumber: 1009,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1952,13 +1900,13 @@ function Dashboard() {
                                                                         }))
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1040,
+                                                                lineNumber: 1022,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1038,
+                                                        lineNumber: 1020,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -1976,7 +1924,7 @@ function Dashboard() {
                                                                         children: "Draft"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1054,
+                                                                        lineNumber: 1036,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1984,7 +1932,7 @@ function Dashboard() {
                                                                         children: "Normal"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1055,
+                                                                        lineNumber: 1037,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -1992,19 +1940,19 @@ function Dashboard() {
                                                                         children: "High"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1056,
+                                                                        lineNumber: 1038,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1050,
+                                                                lineNumber: 1032,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1048,
+                                                        lineNumber: 1030,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
@@ -2022,7 +1970,7 @@ function Dashboard() {
                                                                         children: "No"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1065,
+                                                                        lineNumber: 1047,
                                                                         columnNumber: 21
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -2030,25 +1978,25 @@ function Dashboard() {
                                                                         children: "Yes"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1066,
+                                                                        lineNumber: 1048,
                                                                         columnNumber: 21
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1061,
+                                                                lineNumber: 1043,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1059,
+                                                        lineNumber: 1041,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 948,
+                                                lineNumber: 930,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2061,7 +2009,7 @@ function Dashboard() {
                                                         children: "Print to selected printers"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1071,
+                                                        lineNumber: 1053,
                                                         columnNumber: 17
                                                     }, this),
                                                     file && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2072,7 +2020,7 @@ function Dashboard() {
                                                         children: "Cancel"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1079,
+                                                        lineNumber: 1061,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2080,19 +2028,19 @@ function Dashboard() {
                                                         children: selectionHint
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1088,
+                                                        lineNumber: 1070,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1070,
+                                                lineNumber: 1052,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 947,
+                                        lineNumber: 929,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2103,7 +2051,7 @@ function Dashboard() {
                                                 children: file ? "".concat(file.name, " · ").concat(formatFileSize(file.size), " · ").concat(file.type || 'unknown type') : 'No file selected'
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1092,
+                                                lineNumber: 1074,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2115,7 +2063,7 @@ function Dashboard() {
                                                         children: "Select a document to preview"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1102,
+                                                        lineNumber: 1084,
                                                         columnNumber: 19
                                                     }, this),
                                                     file && isImage && previewUrl && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2147,22 +2095,22 @@ function Dashboard() {
                                                                             })
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1120,
+                                                                        lineNumber: 1102,
                                                                         columnNumber: 29
                                                                     }, this)
                                                                 }, index, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 1117,
+                                                                    lineNumber: 1099,
                                                                     columnNumber: 25
                                                                 }, this))
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 1109,
+                                                            lineNumber: 1091,
                                                             columnNumber: 21
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1105,
+                                                        lineNumber: 1087,
                                                         columnNumber: 19
                                                     }, this),
                                                     file && isPdf && previewUrl && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
@@ -2172,7 +2120,7 @@ function Dashboard() {
                                                                 children: "Loading PDF preview..."
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1141,
+                                                                lineNumber: 1123,
                                                                 columnNumber: 23
                                                             }, this),
                                                             !pdfPreviewLoading && pdfPreviewError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2180,7 +2128,7 @@ function Dashboard() {
                                                                 children: pdfPreviewError
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1144,
+                                                                lineNumber: 1126,
                                                                 columnNumber: 23
                                                             }, this),
                                                             !pdfPreviewLoading && !pdfPreviewError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2214,28 +2162,28 @@ function Dashboard() {
                                                                                         }
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                                        lineNumber: 1171,
+                                                                                        lineNumber: 1153,
                                                                                         columnNumber: 41
                                                                                     }, this)
                                                                                 }, nupIndex, false, {
                                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                                    lineNumber: 1168,
+                                                                                    lineNumber: 1150,
                                                                                     columnNumber: 37
                                                                                 }, this);
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                                            lineNumber: 1158,
+                                                                            lineNumber: 1140,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     }, sheetIndex, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1153,
+                                                                        lineNumber: 1135,
                                                                         columnNumber: 29
                                                                     }, this))
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1149,
+                                                                lineNumber: 1131,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
@@ -2245,21 +2193,21 @@ function Dashboard() {
                                                         children: "Loading text preview..."
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1191,
+                                                        lineNumber: 1173,
                                                         columnNumber: 21
                                                     }, this) : textPreviewError ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                         className: "file-preview-placeholder",
                                                         children: textPreviewError
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1193,
+                                                        lineNumber: 1175,
                                                         columnNumber: 21
                                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("pre", {
                                                         className: "file-preview-text",
                                                         children: textPreviewContent
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1195,
+                                                        lineNumber: 1177,
                                                         columnNumber: 21
                                                     }, this)),
                                                     file && !isImage && !isPdf && !isText && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2268,7 +2216,7 @@ function Dashboard() {
                                                             "Preview not available for this file type.",
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("br", {}, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1201,
+                                                                lineNumber: 1183,
                                                                 columnNumber: 21
                                                             }, this),
                                                             "Selected: ",
@@ -2276,13 +2224,13 @@ function Dashboard() {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1199,
+                                                        lineNumber: 1181,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1097,
+                                                lineNumber: 1079,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2344,7 +2292,7 @@ function Dashboard() {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1228,
+                                                                lineNumber: 1210,
                                                                 columnNumber: 21
                                                             }, this),
                                                             " ",
@@ -2352,31 +2300,31 @@ function Dashboard() {
                                                         ]
                                                     }, label, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1227,
+                                                        lineNumber: 1209,
                                                         columnNumber: 19
                                                     }, this);
                                                 })
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1206,
+                                                lineNumber: 1188,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1091,
+                                        lineNumber: 1073,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 946,
+                                lineNumber: 928,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 944,
+                        lineNumber: 926,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2388,7 +2336,7 @@ function Dashboard() {
                                         children: "Selected printer queue"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1238,
+                                        lineNumber: 1220,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2403,12 +2351,12 @@ function Dashboard() {
                                             children: "Load queue"
                                         }, void 0, false, {
                                             fileName: "[project]/components/Dashboard.tsx",
-                                            lineNumber: 1240,
+                                            lineNumber: 1222,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1239,
+                                        lineNumber: 1221,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -2419,7 +2367,7 @@ function Dashboard() {
                                                 children: "Select a single printer, then load queue"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1246,
+                                                lineNumber: 1228,
                                                 columnNumber: 17
                                             }, this),
                                             jobs.map((j)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("li", {
@@ -2436,7 +2384,7 @@ function Dashboard() {
                                                                             ]
                                                                         }, void 0, true, {
                                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                                            lineNumber: 1252,
+                                                                            lineNumber: 1234,
                                                                             columnNumber: 23
                                                                         }, this),
                                                                         " ",
@@ -2444,7 +2392,7 @@ function Dashboard() {
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 1251,
+                                                                    lineNumber: 1233,
                                                                     columnNumber: 21
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2452,13 +2400,13 @@ function Dashboard() {
                                                                     children: j.status || ''
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                                    lineNumber: 1254,
+                                                                    lineNumber: 1236,
                                                                     columnNumber: 21
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 1250,
+                                                            lineNumber: 1232,
                                                             columnNumber: 19
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2468,25 +2416,25 @@ function Dashboard() {
                                                             children: "Cancel"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/Dashboard.tsx",
-                                                            lineNumber: 1256,
+                                                            lineNumber: 1238,
                                                             columnNumber: 19
                                                         }, this)
                                                     ]
                                                 }, String(j.id), true, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 1249,
+                                                    lineNumber: 1231,
                                                     columnNumber: 17
                                                 }, this))
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1244,
+                                        lineNumber: 1226,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 1237,
+                                lineNumber: 1219,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -2495,7 +2443,7 @@ function Dashboard() {
                                         children: "Print order history"
                                     }, void 0, false, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1264,
+                                        lineNumber: 1246,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -2506,7 +2454,7 @@ function Dashboard() {
                                                 children: "No orders yet"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                lineNumber: 1266,
+                                                lineNumber: 1248,
                                                 columnNumber: 34
                                             }, this),
                                             orders.map((o, i)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("li", {
@@ -2520,7 +2468,7 @@ function Dashboard() {
                                                                         children: o.success ? 'OK' : 'FAIL'
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1271,
+                                                                        lineNumber: 1253,
                                                                         columnNumber: 23
                                                                     }, this),
                                                                     ' ',
@@ -2528,13 +2476,13 @@ function Dashboard() {
                                                                         children: o.filename || ''
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                                        lineNumber: 1274,
+                                                                        lineNumber: 1256,
                                                                         columnNumber: 23
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1270,
+                                                                lineNumber: 1252,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2548,7 +2496,7 @@ function Dashboard() {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1276,
+                                                                lineNumber: 1258,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2556,7 +2504,7 @@ function Dashboard() {
                                                                 children: o.settings || ''
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1279,
+                                                                lineNumber: 1261,
                                                                 columnNumber: 21
                                                             }, this),
                                                             o.message ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2564,42 +2512,42 @@ function Dashboard() {
                                                                 children: o.message
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/Dashboard.tsx",
-                                                                lineNumber: 1280,
+                                                                lineNumber: 1262,
                                                                 columnNumber: 34
                                                             }, this) : null
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/Dashboard.tsx",
-                                                        lineNumber: 1269,
+                                                        lineNumber: 1251,
                                                         columnNumber: 19
                                                     }, this)
                                                 }, "".concat(o.ts, "-").concat(o.filename, "-").concat(i), false, {
                                                     fileName: "[project]/components/Dashboard.tsx",
-                                                    lineNumber: 1268,
+                                                    lineNumber: 1250,
                                                     columnNumber: 17
                                                 }, this))
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/Dashboard.tsx",
-                                        lineNumber: 1265,
+                                        lineNumber: 1247,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 1263,
+                                lineNumber: 1245,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/Dashboard.tsx",
-                        lineNumber: 1236,
+                        lineNumber: 1218,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/Dashboard.tsx",
-                lineNumber: 730,
+                lineNumber: 712,
                 columnNumber: 7
             }, this),
             printProgress && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2619,7 +2567,7 @@ function Dashboard() {
                                     className: "print-spinner"
                                 }, void 0, false, {
                                     fileName: "[project]/components/Dashboard.tsx",
-                                    lineNumber: 1303,
+                                    lineNumber: 1285,
                                     columnNumber: 17
                                 }, this),
                                 printProgress.phase === 'done' && 'Done',
@@ -2628,7 +2576,7 @@ function Dashboard() {
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1298,
+                            lineNumber: 1280,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
@@ -2642,7 +2590,7 @@ function Dashboard() {
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1309,
+                            lineNumber: 1291,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2656,7 +2604,7 @@ function Dashboard() {
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1316,
+                            lineNumber: 1298,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2674,20 +2622,20 @@ function Dashboard() {
                                     }
                                 }, void 0, false, {
                                     fileName: "[project]/components/Dashboard.tsx",
-                                    lineNumber: 1338,
+                                    lineNumber: 1320,
                                     columnNumber: 15
                                 }, this),
                                 (printProgress.phase === 'preparing' || printProgress.phase === 'printing') && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     className: "print-progress-motion"
                                 }, void 0, false, {
                                     fileName: "[project]/components/Dashboard.tsx",
-                                    lineNumber: 1345,
+                                    lineNumber: 1327,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1330,
+                            lineNumber: 1312,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2700,7 +2648,7 @@ function Dashboard() {
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1348,
+                            lineNumber: 1330,
                             columnNumber: 13
                         }, this),
                         printProgress.failures.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -2709,12 +2657,12 @@ function Dashboard() {
                                     children: failure
                                 }, "".concat(failure, "-").concat(index), false, {
                                     fileName: "[project]/components/Dashboard.tsx",
-                                    lineNumber: 1354,
+                                    lineNumber: 1336,
                                     columnNumber: 19
                                 }, this))
                         }, void 0, false, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1352,
+                            lineNumber: 1334,
                             columnNumber: 15
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2722,7 +2670,7 @@ function Dashboard() {
                             children: "The request stays open until the printer finishes the job."
                         }, void 0, false, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1358,
+                            lineNumber: 1340,
                             columnNumber: 13
                         }, this),
                         !printing && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2733,23 +2681,23 @@ function Dashboard() {
                                 children: "Close"
                             }, void 0, false, {
                                 fileName: "[project]/components/Dashboard.tsx",
-                                lineNumber: 1363,
+                                lineNumber: 1345,
                                 columnNumber: 17
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/Dashboard.tsx",
-                            lineNumber: 1362,
+                            lineNumber: 1344,
                             columnNumber: 15
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/Dashboard.tsx",
-                    lineNumber: 1291,
+                    lineNumber: 1273,
                     columnNumber: 11
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/Dashboard.tsx",
-                lineNumber: 1290,
+                lineNumber: 1272,
                 columnNumber: 9
             }, this),
             toast && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2757,13 +2705,13 @@ function Dashboard() {
                 children: toast.message
             }, void 0, false, {
                 fileName: "[project]/components/Dashboard.tsx",
-                lineNumber: 1372,
+                lineNumber: 1354,
                 columnNumber: 17
             }, this)
         ]
     }, void 0, true);
 }
-_s(Dashboard, "5lZW2Fj6TMkz6iz6dCG+c8lxYtg=");
+_s(Dashboard, "fYbzplIPLToD95UUeZJi8+Ibf8o=");
 _c = Dashboard;
 var _c;
 __turbopack_context__.k.register(_c, "Dashboard");

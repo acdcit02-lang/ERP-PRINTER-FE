@@ -201,8 +201,6 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<PrintSettings>(defaultSettings);
   const [peerForm, setPeerForm] = useState({ address: '', name: '', pin: '' });
   const [sharedHostForm, setSharedHostForm] = useState({ host: '', name: '' });
-  const refreshSeqRef = useRef(0);
-  const refreshInFlightRef = useRef(false);
 
   const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
     setToast({ message, type });
@@ -216,32 +214,24 @@ export default function Dashboard() {
 
   const previewNup = Math.max(1, Math.min(16, Number.parseInt(settings.nup, 10) || 1));
 
-  const refreshAll = useCallback(async (options?: { force?: boolean }) => {
-    if (refreshInFlightRef.current && !options?.force) return;
-    const seq = ++refreshSeqRef.current;
-    refreshInFlightRef.current = true;
-    try {
-      const [data, peerData, sharedHostData] = await Promise.all([
-        getAll(),
-        getPeers(),
-        getSharedPrinterHosts(),
-      ]);
-      if (seq !== refreshSeqRef.current) return;
-      const nextHosts = data.hosts || [];
-      const nextPrinters = data.printers || [];
-      setHosts(nextHosts);
-      setPeerRecords(peerData.peers || []);
-      setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
-      setPrinters(nextPrinters);
-      const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
-      setSelected((prev) => {
-        const next = new Set<string>();
-        for (const key of prev) if (valid.has(key)) next.add(key);
-        return next;
-      });
-    } finally {
-      if (seq === refreshSeqRef.current) refreshInFlightRef.current = false;
-    }
+  const refreshAll = useCallback(async () => {
+    const [data, peerData, sharedHostData] = await Promise.all([
+      getAll(),
+      getPeers(),
+      getSharedPrinterHosts(),
+    ]);
+    const nextHosts = data.hosts || [];
+    const nextPrinters = data.printers || [];
+    setHosts(nextHosts);
+    setPeerRecords(peerData.peers || []);
+    setSharedPrinterHosts(sharedHostData.sharedPrinterHosts || []);
+    setPrinters(nextPrinters);
+    const valid = new Set(nextPrinters.map((p) => `${p.host}::${p.name}`));
+    setSelected((prev) => {
+      const next = new Set<string>();
+      for (const key of prev) if (valid.has(key)) next.add(key);
+      return next;
+    });
   }, []);
 
   const refreshOrders = useCallback(async () => {
@@ -258,21 +248,13 @@ export default function Dashboard() {
   useEffect(() => {
     (async () => {
       try {
-        await refreshAll({ force: true });
+        await refreshAll();
         await refreshOrders();
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Failed to load', 'error');
       }
     })();
   }, [refreshAll, refreshOrders, showToast]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      refreshAll().catch(() => {});
-      refreshOrders().catch(() => {});
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [refreshAll, refreshOrders]);
 
   useEffect(() => {
     setPreviewImageDimensions(null);
@@ -429,7 +411,7 @@ export default function Dashboard() {
       await addPeer(peerForm);
       setPeerForm({ address: '', name: '', pin: '' });
       showToast('PC registered');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
@@ -439,7 +421,7 @@ export default function Dashboard() {
     try {
       await removePeerApi(id);
       showToast('PC removed');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
     }
@@ -463,13 +445,13 @@ export default function Dashboard() {
     try {
       await updatePeer({ id: peer.id, enabled });
       showToast(enabled ? 'Agent enabled' : 'Agent disabled');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       setPeerRecords((prev) =>
         prev.map((item) => (item.id === peer.id ? { ...item, enabled: peer.enabled } : item))
       );
       showToast(err instanceof Error ? err.message : 'Agent update failed', 'error');
-      await refreshAll({ force: true }).catch(() => {});
+      await refreshAll().catch(() => {});
     }
   }
 
@@ -479,7 +461,7 @@ export default function Dashboard() {
       await addSharedPrinterHost(sharedHostForm);
       setSharedHostForm({ host: '', name: '' });
       showToast('Shared printer PC added');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
@@ -492,13 +474,13 @@ export default function Dashboard() {
     try {
       await updateSharedPrinterHost({ id: host.id, enabled });
       showToast(enabled ? 'Shared printer PC enabled' : 'Shared printer PC disabled');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       setSharedPrinterHosts((prev) =>
         prev.map((item) => (item.id === host.id ? { ...item, enabled: host.enabled } : item))
       );
       showToast(err instanceof Error ? err.message : 'Update failed', 'error');
-      await refreshAll({ force: true }).catch(() => {});
+      await refreshAll().catch(() => {});
     }
   }
 
@@ -506,7 +488,7 @@ export default function Dashboard() {
     try {
       await removeSharedPrinterHostApi(id);
       showToast('Shared printer PC removed');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Remove failed', 'error');
     }
@@ -527,7 +509,7 @@ export default function Dashboard() {
     try {
       await addPeer({ address, name, pin: '' });
       showToast('Agent added');
-      await refreshAll({ force: true });
+      await refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Add failed', 'error');
     }
@@ -698,7 +680,7 @@ export default function Dashboard() {
             className="secondary"
             onClick={async () => {
               try {
-                await refreshAll({ force: true });
+                await refreshAll();
                 showToast('Printers refreshed');
               } catch (err) {
                 showToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
